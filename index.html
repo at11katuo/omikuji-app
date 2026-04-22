@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>おみくじ</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a0a2e 0%, #2d1b4e 50%, #4a1942 100%);
+      font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+      overflow: hidden;
+    }
+
+    /* 星のパーティクル */
+    .stars {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .star {
+      position: absolute;
+      width: 2px; height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle 3s infinite alternate;
+    }
+
+    @keyframes twinkle {
+      from { opacity: 0.2; }
+      to   { opacity: 1; }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      color: #f5e6c8;
+      font-size: 2.4rem;
+      letter-spacing: 0.4em;
+      margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(255, 200, 100, 0.6);
+    }
+
+    .subtitle {
+      color: #c9a86c;
+      font-size: 0.9rem;
+      letter-spacing: 0.2em;
+      margin-bottom: 40px;
+    }
+
+    /* おみくじ棒のコンテナ */
+    .box-wrapper {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 40px;
+    }
+
+    .omikuji-box {
+      width: 120px;
+      height: 150px;
+      background: linear-gradient(180deg, #8b1a1a 0%, #c0392b 40%, #8b1a1a 100%);
+      border-radius: 8px 8px 20px 20px;
+      border: 3px solid #f5c842;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.1s;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .omikuji-box:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 20px rgba(245, 200, 66, 0.3);
+    }
+
+    .omikuji-box:active {
+      transform: translateY(0);
+    }
+
+    .box-label {
+      color: #f5c842;
+      font-size: 1.2rem;
+      letter-spacing: 0.3em;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      text-shadow: 0 0 8px rgba(245, 200, 66, 0.8);
+      writing-mode: vertical-rl;
+    }
+
+    /* 棒が出てくる穴 */
+    .box-hole {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 30px;
+      height: 12px;
+      background: #3a0a0a;
+      border-radius: 4px;
+      border: 2px solid #f5c842;
+    }
+
+    /* おみくじ棒 */
+    .stick {
+      position: absolute;
+      top: -60px;
+      left: 50%;
+      transform: translateX(-50%) rotate(0deg);
+      width: 14px;
+      height: 80px;
+      background: linear-gradient(180deg, #f5e6c8 0%, #d4b896 50%, #c8a87a 100%);
+      border-radius: 3px 3px 2px 2px;
+      z-index: 2;
+      display: none;
+      transform-origin: bottom center;
+      box-shadow: 2px 0 4px rgba(0,0,0,0.3);
+    }
+
+    .stick.shake {
+      display: block;
+      animation: stickShake 0.6s ease-in-out;
+    }
+
+    .stick.out {
+      display: block;
+      animation: stickOut 0.5s ease-out forwards;
+    }
+
+    @keyframes stickShake {
+      0%   { transform: translateX(-50%) rotate(-15deg); }
+      20%  { transform: translateX(-50%) rotate(15deg); }
+      40%  { transform: translateX(-50%) rotate(-10deg); }
+      60%  { transform: translateX(-50%) rotate(10deg); }
+      80%  { transform: translateX(-50%) rotate(-5deg); }
+      100% { transform: translateX(-50%) rotate(0deg); }
+    }
+
+    @keyframes stickOut {
+      from { top: -60px; opacity: 0; }
+      to   { top: -120px; opacity: 1; }
+    }
+
+    /* 結果カード */
+    .result-card {
+      width: 280px;
+      background: linear-gradient(180deg, #fffdf5 0%, #fdf3dc 100%);
+      border: 3px solid #c9a86c;
+      border-radius: 8px;
+      padding: 30px 24px;
+      display: none;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+      animation: cardAppear 0.5s ease-out;
+    }
+
+    @keyframes cardAppear {
+      from { opacity: 0; transform: scale(0.8) translateY(20px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .result-card::before,
+    .result-card::after {
+      content: '';
+      position: absolute;
+      left: 10px; right: 10px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #c9a86c, transparent);
+    }
+    .result-card::before { top: 12px; }
+    .result-card::after  { bottom: 12px; }
+
+    .fortune-level {
+      font-size: 3rem;
+      font-weight: bold;
+      letter-spacing: 0.1em;
+      margin-bottom: 16px;
+      line-height: 1;
+    }
+
+    .fortune-divider {
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #c9a86c, transparent);
+      margin: 0 auto 16px;
+    }
+
+    .fortune-category {
+      font-size: 0.75rem;
+      color: #8a6a3a;
+      letter-spacing: 0.2em;
+      margin-bottom: 4px;
+    }
+
+    .fortune-text {
+      font-size: 0.95rem;
+      color: #4a3520;
+      margin-bottom: 12px;
+      line-height: 1.6;
+    }
+
+    .fortune-poem {
+      font-size: 0.85rem;
+      color: #6a5030;
+      font-style: italic;
+      line-height: 1.8;
+      padding: 12px;
+      background: rgba(201, 168, 108, 0.1);
+      border-radius: 4px;
+      margin-top: 8px;
+    }
+
+    /* ボタン */
+    .draw-btn {
+      display: inline-block;
+      padding: 14px 40px;
+      background: linear-gradient(135deg, #c9a86c, #a07840);
+      color: #1a0a2e;
+      font-size: 1rem;
+      font-family: inherit;
+      letter-spacing: 0.3em;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      margin-top: 20px;
+    }
+
+    .draw-btn:hover {
+      background: linear-gradient(135deg, #dbb87c, #b08850);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+    }
+
+    .draw-btn:active {
+      transform: translateY(0);
+    }
+
+    /* 運勢ごとの色 */
+    .daikichi { color: #c0392b; }
+    .kichi    { color: #e67e22; }
+    .chukichi { color: #27ae60; }
+    .shokichi  { color: #2980b9; }
+    .kyo      { color: #7f8c8d; }
+    .daikyo   { color: #2c3e50; }
+  </style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="container">
+  <h1>おみくじ</h1>
+  <p class="subtitle">— 今日の運勢を占う —</p>
+
+  <div class="box-wrapper">
+    <div class="omikuji-box" id="box" onclick="drawOmikuji()">
+      <div class="box-hole"></div>
+      <div class="stick" id="stick"></div>
+      <span class="box-label">御神籤</span>
+    </div>
+  </div>
+
+  <div class="result-card" id="resultCard">
+    <div class="fortune-level" id="fortuneLevel"></div>
+    <div class="fortune-divider"></div>
+    <div class="fortune-category">【運勢】</div>
+    <div class="fortune-text" id="fortuneText"></div>
+    <div class="fortune-category">【一言】</div>
+    <div class="fortune-poem" id="fortunePoem"></div>
+  </div>
+
+  <button class="draw-btn" id="retryBtn" onclick="reset()" style="display:none;">
+    もう一度引く
+  </button>
+</div>
+
+<script>
+  // 星を生成
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top  = Math.random() * 100 + '%';
+    s.style.animationDelay = Math.random() * 3 + 's';
+    s.style.animationDuration = (2 + Math.random() * 3) + 's';
+    s.style.width = s.style.height = (1 + Math.random() * 2) + 'px';
+    starsEl.appendChild(s);
+  }
+
+  const fortunes = [
+    {
+      level: '大吉',
+      class: 'daikichi',
+      text: '万事において最高の運気です。積極的に行動すれば、望むことのほとんどが叶うでしょう。',
+      poem: '春風に　花咲き誇る　この道を\n迷わず進め　吉の光よ',
+    },
+    {
+      level: '吉',
+      class: 'kichi',
+      text: '全体的に運気は良好です。焦らず着実に進むことで、良い結果が得られるでしょう。',
+      poem: '穏やかな　川の流れの　如くにて\n己の道を　ゆっくり歩め',
+    },
+    {
+      level: '中吉',
+      class: 'chukichi',
+      text: 'まずまずの運勢です。慎重に行動すれば、物事は順調に進みます。焦りは禁物。',
+      poem: '山の朝　霧はやがてに　晴れにけり\n辛抱強く　待てば光あり',
+    },
+    {
+      level: '小吉',
+      class: 'shokichi',
+      text: '小さな幸せが積み重なる日々です。身近なことを大切にしてください。',
+      poem: '小石にも　宿る光の　あるように\n小さき縁を　大事にされよ',
+    },
+    {
+      level: '凶',
+      class: 'kyo',
+      text: '今は慎重に過ごす時期です。無理をせず、周りの人への感謝を忘れずに。',
+      poem: '嵐来て　大木もゆれる　夜もあり\nされど根深く　春を待ちたる',
+    },
+    {
+      level: '大凶',
+      class: 'daikyo',
+      text: '試練の時です。しかし苦難の後には必ず光があります。今は耐えて力を蓄えましょう。',
+      poem: '冬の空　星すら見えぬ　夜なれど\n夜明けは必ず　訪れにけり',
+    },
+  ];
+
+  // 重み付き抽選（大吉は出にくく）
+  const weights = [10, 30, 25, 20, 12, 3];
+
+  function weightedRandom() {
+    const total = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * total;
+    for (let i = 0; i < weights.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return i;
+    }
+    return weights.length - 1;
+  }
+
+  let drawn = false;
+
+  function drawOmikuji() {
+    if (drawn) return;
+    drawn = true;
+
+    const stick = document.getElementById('stick');
+    stick.className = 'stick shake';
+
+    setTimeout(() => {
+      stick.className = 'stick out';
+
+      setTimeout(() => {
+        showResult();
+      }, 400);
+    }, 700);
+  }
+
+  function showResult() {
+    const idx = weightedRandom();
+    const fortune = fortunes[idx];
+
+    const levelEl = document.getElementById('fortuneLevel');
+    levelEl.textContent = fortune.level;
+    levelEl.className = 'fortune-level ' + fortune.class;
+
+    document.getElementById('fortuneText').textContent = fortune.text;
+    document.getElementById('fortunePoem').textContent = fortune.poem;
+
+    const card = document.getElementById('resultCard');
+    card.style.display = 'block';
+
+    document.getElementById('retryBtn').style.display = 'inline-block';
+  }
+
+  function reset() {
+    drawn = false;
+
+    const card = document.getElementById('resultCard');
+    card.style.display = 'none';
+
+    const stick = document.getElementById('stick');
+    stick.className = 'stick';
+    stick.style.display = 'none';
+
+    document.getElementById('retryBtn').style.display = 'none';
+  }
+</script>
+</body>
+</html>
